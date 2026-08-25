@@ -843,7 +843,8 @@ document.addEventListener('keydown', function(e) {
 
     <!-- Compliance -->
     <div class="inn-footer-compliance">
-      <p><strong>Professional Supply Only.</strong>
+      <p><strong>Professional Supply Only.</strong>
+
 Products are supplied exclusively to qualified businesses and organizations. Buyers are responsible for complying with applicable local regulations.</p>
     </div>
 
@@ -898,22 +899,6 @@ var innAjax = {"url":"/api/quote","nonce":"local","formSettings":[]};
 <script src="../assets/wp-content/themes/innopeptide/assets/js/global.js?ver=2.9.12" id="inn-global-js"></script>
 <script src="../assets/wp-content/themes/innopeptide/assets/js/coa-library.js?ver=2.9.12" id="inn-coa-library-js"></script>
     
-<script>
-/* Local static clone: mock quote/form API */
-(function () {
-  var mock = function () {
-    return Promise.resolve({ ok: true, json: function () { return Promise.resolve({ success: true, data: {} }); } });
-  };
-  var orig = window.fetch;
-  window.fetch = function (url, opts) {
-    var u = typeof url === 'string' ? url : (url && url.url) || '';
-    if (u.indexOf('/api/quote') !== -1 || u.indexOf('admin-ajax.php') !== -1) {
-      return mock();
-    }
-    return orig.apply(this, arguments);
-  };
-})();
-</script>
 
 </body>
 </html>

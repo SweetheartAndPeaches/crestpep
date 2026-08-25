@@ -78,24 +78,8 @@ SKIP_PATH_PREFIXES = (
     "/cdn-cgi",
 )
 
-LOCAL_API_STUB = """
-<script>
-/* Local static clone: mock quote/form API */
-(function () {
-  var mock = function () {
-    return Promise.resolve({ ok: true, json: function () { return Promise.resolve({ success: true, data: {} }); } });
-  };
-  var orig = window.fetch;
-  window.fetch = function (url, opts) {
-    var u = typeof url === 'string' ? url : (url && url.url) || '';
-    if (u.indexOf('/api/quote') !== -1 || u.indexOf('admin-ajax.php') !== -1) {
-      return mock();
-    }
-    return orig.apply(this, arguments);
-  };
-})();
-</script>
-"""
+# Forms post to /api/quote (Vercel serverless). Do not inject a local mock.
+LOCAL_API_STUB = ""
 
 
 def fetch(url: str) -> bytes:
@@ -319,7 +303,7 @@ def rewrite_page(html: str, out_file: Path, asset_cache: dict, page_map: dict[st
         count=1,
     )
 
-    if LOCAL_API_STUB.strip() not in html:
+    if LOCAL_API_STUB.strip() and LOCAL_API_STUB.strip() not in html:
         html = html.replace("</body>", LOCAL_API_STUB + "\n</body>")
 
     # leftover root-relative wp-content

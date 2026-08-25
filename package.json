@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "serve": "python -m http.server 8080",
+    "dev": "vercel dev",
     "mirror": "python scripts/mirror_site.py"
   }
 }
