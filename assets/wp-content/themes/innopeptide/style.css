@@ -1,0 +1,560 @@
+/*
+Theme Name: Crest Peptide
+Theme URI: https://innopeptide.com
+Author: Crest Peptide
+Author URI: https://crestpep.com
+Description: Custom WordPress theme for Crest Peptide — Research-Grade Peptides. Lab Verified. Globally Delivered.
+Version: 2.9.12
+License: GNU General Public License v2 or later
+License URI: http://www.gnu.org/licenses/gpl-2.0.html
+Text Domain: innopeptide
+Requires at least: 6.0
+Requires PHP: 7.4
+*/
+
+/* ══════════════════════════════════════
+   GLOBAL BASE STYLES
+   ══════════════════════════════════════ */
+body { font-family: 'Inter', sans-serif; background: #f7f9fb; color: #191c1e; -webkit-font-smoothing: antialiased; margin: 0; }
+h1, h2, h3, h4, h5, h6 { font-family: 'Plus Jakarta Sans', sans-serif; }
+*, *::before, *::after { box-sizing: border-box; }
+
+/* ── Horizontal-overflow guard ──
+   Stops any single wide element (tab bars, tables, long words) from making the
+   whole page scroll sideways / zoom out past 100% on mobile. `clip` is used
+   instead of `hidden` on purpose: it prevents sideways scroll WITHOUT breaking
+   the sticky nav and sticky sidebars. */
+html, body { overflow-x: clip; }
+
+/* ── Drawer-style swipe strip ──
+   A horizontally-scrollable row whose overflow tucks away (scrollbar hidden)
+   and that can shrink to the screen width so it scrolls internally instead of
+   widening the page. Add this class to any `flex` row of tabs/filters/chips. */
+.inn-scroll-x {
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;        /* Firefox */
+  -ms-overflow-style: none;     /* old Edge */
+  max-width: 100%;
+  min-width: 0;
+  scroll-behavior: smooth;
+}
+.inn-scroll-x::-webkit-scrollbar { width: 0; height: 0; display: none; } /* Chrome/Safari */
+.inn-scroll-x > * { flex: 0 0 auto; } /* children keep their size → strip scrolls, never squished */
+
+/* Inline SVG icon sizing — width/height follow current font-size so existing
+   Tailwind text-[N] classes continue to control icon dimensions. */
+.inn-icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+  flex-shrink: 0;
+  fill: currentColor;
+  line-height: 1;
+}
+svg.inn-icon { overflow: visible; }
+
+/* Utility classes */
+.primary-gradient { background: linear-gradient(135deg, #235497 0%, #1a3f72 100%); }
+.accent-gradient { background: linear-gradient(135deg, #2196f3 0%, #1976d2 100%); }
+.ghost-border { border: 1px solid rgba(191, 200, 200, 0.15); }
+.dot-pattern { background-image: radial-gradient(#ffffff 1px, transparent 1px); background-size: 40px 40px; }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #f2f4f6; }
+::-webkit-scrollbar-thumb { background: #bfc8c8; border-radius: 3px; }
+.scrollbar-hide { -ms-overflow-style:none; scrollbar-width:none; }
+.scrollbar-hide::-webkit-scrollbar { display:none; }
+
+/* Animations */
+@keyframes fadeUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes countUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+.animate-fade-up { animation: fadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.animate-fade-in { animation: fadeIn 0.5s ease-out forwards; }
+.delay-100 { animation-delay: 100ms; } .delay-200 { animation-delay: 200ms; }
+.delay-300 { animation-delay: 300ms; } .delay-400 { animation-delay: 400ms; }
+.delay-500 { animation-delay: 500ms; }
+
+/* Hover lift */
+.hover-lift { transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease; }
+.hover-lift:hover { transform: translateY(-4px); box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08); }
+
+/* Stat counter — progressive enhancement: visible by default, only hidden
+   on JS-enabled pages so IntersectionObserver can animate them in. */
+.stat-number { animation: countUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+html.js .stat-number { opacity: 0; }
+
+/* Reveal animation — same pattern: visible by default, JS-hidden for fade-in. */
+.reveal { transition: opacity .7s cubic-bezier(.16,1,.3,1), transform .7s cubic-bezier(.16,1,.3,1); }
+html.js .reveal { opacity: 0; transform: translateY(30px); }
+html.js .reveal.visible { opacity: 1; transform: translateY(0); }
+
+/* FAQ accordion */
+.faq-answer { max-height: 0; overflow: hidden; transition: max-height 0.35s cubic-bezier(0.16, 1, 0.3, 1), padding 0.35s ease, opacity 0.25s ease; opacity: 0; }
+.faq-item.open .faq-answer { max-height: 300px; opacity: 1; }
+.faq-item.open .faq-icon { transform: rotate(45deg); }
+.faq-icon { transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+
+/* ══════════════════════════════════════
+   HEADER STYLES
+   ══════════════════════════════════════ */
+.inn-trust{background:#235497;color:#fff;overflow:hidden}
+/* inner must NOT clip — outer .inn-trust provides the clip */
+.inn-trust-inner{display:flex;align-items:center;height:40px;width:max-content;will-change:transform}
+.inn-marquee{display:inline-flex;align-items:center;white-space:nowrap;flex-shrink:0}
+.inn-marquee span{display:inline-flex;align-items:center;gap:8px;padding:0 28px;font-size:12px;font-weight:500;letter-spacing:.02em;flex-shrink:0}
+.inn-marquee .inn-icon{font-size:14px;color:#dbeafe}
+.inn-nav{position:sticky;top:0;width:100%;z-index:50;background:rgba(247,249,251,.85);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid rgba(191,200,200,.15)}
+.inn-nav-wrap{display:flex;justify-content:space-between;align-items:center;max-width:80rem;margin:0 auto;padding:0 1.5rem;height:72px}
+.inn-logo{font-size:1.5rem;font-weight:800;letter-spacing:-.05em;color:#235497;text-decoration:none;font-family:'Plus Jakarta Sans',sans-serif;display:flex;align-items:center}
+.inn-logo-img{display:block;width:auto;height:auto;max-height:60px;object-fit:contain}
+.inn-links{display:none;align-items:center;gap:2rem;list-style:none;padding:0;margin:0}
+@media(min-width:1024px){.inn-links{display:flex}}
+.inn-links li{list-style:none;padding:0;margin:0}
+.inn-links a,.inn-links li a{font-size:13px;font-weight:600;color:#404848;text-decoration:none;letter-spacing:.02em;transition:color .2s;font-family:'Plus Jakarta Sans',sans-serif}
+.inn-links a:hover,.inn-links a.active,.inn-links li a:hover{color:#235497}
+.inn-links a .inn-icon,.inn-links li a .inn-icon{font-size:16px;vertical-align:middle}
+.inn-right{display:flex;align-items:center;gap:12px}
+.inn-ico{display:none;align-items:center;color:#404848;background:none;border:none;cursor:pointer;padding:0;transition:color .2s;text-decoration:none}
+.inn-ico:hover{color:#235497}
+@media(min-width:640px){.inn-ico{display:flex}}
+.inn-lang{display:none;align-items:center;gap:4px;font-size:12px;font-weight:700;color:#404848;border:1px solid rgba(191,200,200,.4);padding:6px 12px;border-radius:9999px;background:none;cursor:pointer;transition:all .2s;font-family:Inter,sans-serif}
+.inn-lang:hover{border-color:#235497;color:#235497}
+.inn-lang .inn-icon{font-size:14px}
+@media(min-width:640px){.inn-lang{display:flex}}
+.inn-quote{display:inline-block;background:linear-gradient(135deg,#2196f3,#1976d2);color:#fff;padding:10px 20px;border-radius:8px;font-size:14px;font-weight:700;text-decoration:none;transition:opacity .2s;font-family:Inter,sans-serif}
+.inn-quote:hover{opacity:.9}
+.inn-quote:active{transform:scale(.97)}
+.inn-burger{display:block;background:none;border:none;color:#404848;cursor:pointer;padding:0}
+@media(min-width:1024px){.inn-burger{display:none}}
+
+/* Mobile Drawer */
+.inn-drawer-overlay{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.4);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);opacity:0;visibility:hidden;transition:opacity .3s ease,visibility .3s ease}
+.inn-drawer-overlay.open{opacity:1;visibility:visible}
+.inn-drawer{position:fixed;top:0;right:0;bottom:0;width:70%;max-width:320px;z-index:61;background:#fff;box-shadow:-8px 0 32px rgba(0,0,0,.12);transform:translateX(100%);transition:transform .35s cubic-bezier(.16,1,.3,1);display:flex;flex-direction:column;overflow-y:auto}
+.inn-drawer-overlay.open .inn-drawer{transform:translateX(0)}
+.inn-drawer-head{display:flex;align-items:center;justify-content:space-between;padding:1.25rem 1.5rem;border-bottom:1px solid rgba(191,200,200,.12)}
+.inn-drawer-head span{font-size:1.125rem;font-weight:800;color:#235497;font-family:'Plus Jakarta Sans',sans-serif}
+.inn-drawer-close{width:36px;height:36px;border-radius:50%;border:none;background:#f2f4f6;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#404848;transition:all .2s}
+.inn-drawer-close:hover{background:#235497;color:#fff}
+.inn-drawer-links{flex:1;padding:0.5rem 0;list-style:none;margin:0}
+.inn-drawer-links li{list-style:none;padding:0;margin:0}
+.inn-drawer-links a,.inn-drawer-links li a{display:flex;align-items:center;gap:12px;padding:14px 1.5rem;font-size:15px;font-weight:600;color:#235497;text-decoration:none;border-bottom:1px solid rgba(191,200,200,.08);font-family:'Plus Jakarta Sans',sans-serif;transition:background .15s}
+.inn-drawer-links a:hover,.inn-drawer-links li a:hover{background:#f7f9fb}
+.inn-drawer-links a .inn-icon,.inn-drawer-links li a .inn-icon{font-size:20px;color:#707978}
+.inn-drawer-links a:last-child,.inn-drawer-links li:last-child a{border-bottom:none}
+.inn-drawer-cta{padding:1rem 1.5rem 1.5rem;border-top:1px solid rgba(191,200,200,.1)}
+.inn-drawer-cta a{display:block;text-align:center;background:linear-gradient(135deg,#2196f3,#1976d2);color:#fff;border-radius:12px;padding:14px;font-size:15px;font-weight:700;text-decoration:none;font-family:Inter,sans-serif;transition:opacity .2s}
+.inn-drawer-cta a:hover{opacity:.9}
+@media(min-width:1024px){.inn-drawer-overlay,.inn-drawer{display:none!important}}
+
+/* Search Overlay */
+.inn-search-overlay{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.5);backdrop-filter:blur(4px);display:none;align-items:flex-start;justify-content:center;padding:80px 1.5rem}
+.inn-search-overlay.open{display:flex}
+.inn-search-box{background:#fff;border-radius:1.5rem;width:100%;max-width:640px;box-shadow:0 24px 64px rgba(0,0,0,.15);overflow:hidden;animation:innSearchIn .25s ease-out}
+@keyframes innSearchIn{from{opacity:0;transform:translateY(-20px)}to{opacity:1;transform:translateY(0)}}
+.inn-search-input{width:100%;padding:1.25rem 1.5rem;font-size:18px;font-weight:600;border:none;outline:none;color:#235497;font-family:'Plus Jakarta Sans',sans-serif}
+.inn-search-input::placeholder{color:#bfc8c8;font-weight:400}
+.inn-search-hints{padding:0 1.5rem 1.25rem;border-top:1px solid rgba(191,200,200,.15)}
+.inn-search-hints p{font-size:11px;color:#515f74;padding:12px 0 8px;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.inn-search-hints a{display:flex;align-items:center;gap:12px;padding:10px 0;font-size:14px;color:#235497;text-decoration:none;border-bottom:1px solid rgba(191,200,200,.08);transition:color .15s}
+.inn-search-hints a:hover{color:#2196f3}
+.inn-search-hints a:last-child{border:none}
+.inn-search-hints .inn-icon{font-size:18px;color:#bfc8c8}
+.inn-search-close{position:absolute;top:24px;right:24px;background:rgba(255,255,255,.9);border:none;width:36px;height:36px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#404848;font-size:20px;transition:all .15s}
+.inn-search-close:hover{background:#235497;color:#fff}
+
+/* ══════════════════════════════════════
+   GET QUOTE MODAL — premium inquiry popup (wired to inquiry backend)
+   ══════════════════════════════════════ */
+.inn-quote-overlay{position:fixed;inset:0;z-index:90;background:rgba(15,23,42,.55);backdrop-filter:blur(8px) saturate(1.1);-webkit-backdrop-filter:blur(8px) saturate(1.1);display:none;align-items:flex-start;justify-content:center;padding:6vh 1.25rem;overflow-y:auto}
+.inn-quote-overlay.open{display:flex}
+.inn-quote-box{background:#fff;border-radius:22px;width:100%;max-width:464px;box-shadow:0 40px 90px -20px rgba(20,56,82,.45), 0 12px 32px -12px rgba(20,56,82,.30), 0 0 0 1px rgba(20,56,82,.06);overflow:hidden;animation:innQuoteIn .35s cubic-bezier(.16,1,.3,1);position:relative;margin:auto}
+@keyframes innQuoteIn{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+.inn-quote-head{position:relative;overflow:hidden;background:linear-gradient(135deg,#2a5fa6 0%,#1a3f72 100%);color:#fff;padding:26px 28px 24px}
+.inn-quote-head::before{content:'';position:absolute;top:-55%;right:-18%;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle, rgba(33,150,243,.45), rgba(33,150,243,0) 70%);pointer-events:none}
+.inn-quote-head::after{content:'';position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.4), rgba(255,255,255,0))}
+.inn-quote-head-row{position:relative;z-index:1;display:flex;align-items:center;gap:14px}
+.inn-quote-emblem{flex:0 0 auto;width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg, rgba(255,255,255,.28), rgba(255,255,255,.08));border:1px solid rgba(255,255,255,.28);display:flex;align-items:center;justify-content:center;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)}
+.inn-quote-emblem svg{width:24px;height:24px;fill:#fff}
+.inn-quote-head h3{font-size:19px;font-weight:800;margin:0;letter-spacing:-.01em;font-family:'Plus Jakarta Sans',sans-serif}
+.inn-quote-head p{font-size:12.5px;opacity:.82;margin:3px 0 0;font-family:Inter,sans-serif}
+.inn-quote-close{position:absolute;top:16px;right:16px;z-index:2;background:rgba(255,255,255,.16);border:none;width:34px;height:34px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;line-height:1;transition:background .15s,transform .2s}
+.inn-quote-close:hover{background:rgba(255,255,255,.30);transform:rotate(90deg)}
+.inn-quote-body{padding:24px 28px 26px}
+.inn-quote-field{margin-bottom:15px}
+.inn-quote-field label{display:block;font-size:11px;font-weight:700;color:#64748b;margin-bottom:6px;text-transform:uppercase;letter-spacing:.05em;font-family:Inter,sans-serif}
+.inn-quote-input{width:100%;background:#f4f6f9;border:1.5px solid transparent;border-radius:12px;padding:12px 14px;font-size:14px;font-family:Inter,sans-serif;color:#191c1e;outline:none;transition:border-color .2s,box-shadow .2s,background .2s}
+.inn-quote-input:focus{border-color:#2a5fa6;box-shadow:0 0 0 4px rgba(42,95,166,.10);background:#fff}
+.inn-quote-input::placeholder{color:#aab4c0}
+.inn-quote-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.inn-quote-consent{display:flex;align-items:flex-start;gap:9px;margin:4px 0 18px}
+.inn-quote-consent input{margin-top:1px;width:16px;height:16px;flex-shrink:0;accent-color:#2a5fa6}
+.inn-quote-consent label{font-size:11.5px;color:#707978;line-height:1.5;font-family:Inter,sans-serif}
+.inn-quote-consent a{color:#2a5fa6;font-weight:600;text-decoration:underline}
+.inn-quote-submit{position:relative;overflow:hidden;width:100%;background:linear-gradient(135deg,#2a5fa6,#1a3f72);color:#fff;padding:15px;border-radius:13px;font-size:15px;font-weight:700;border:none;cursor:pointer;letter-spacing:.01em;box-shadow:0 8px 20px -6px rgba(26,63,114,.5);transition:transform .15s,box-shadow .2s,filter .2s;font-family:'Plus Jakarta Sans',sans-serif}
+.inn-quote-submit::after{content:'';position:absolute;top:0;left:-130%;width:60%;height:100%;background:linear-gradient(115deg,rgba(255,255,255,0),rgba(255,255,255,.35),rgba(255,255,255,0));transform:skewX(-18deg);transition:left .5s ease;pointer-events:none}
+.inn-quote-submit:hover{transform:translateY(-1px);box-shadow:0 12px 26px -6px rgba(26,63,114,.6);filter:brightness(1.05)}
+.inn-quote-submit:hover::after{left:130%}
+.inn-quote-submit:active{transform:translateY(0) scale(.99)}
+.inn-quote-submit:disabled{opacity:.6;cursor:wait}
+.inn-quote-trust{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:14px;font-size:11px;color:#94a3b8;font-family:Inter,sans-serif}
+.inn-quote-trust svg{width:13px;height:13px;fill:#94a3b8;flex-shrink:0}
+@media (max-width:520px){.inn-quote-row{grid-template-columns:1fr;gap:0}.inn-quote-body{padding:22px 22px 24px}.inn-quote-head{padding:24px 22px 22px}}
+
+/* ══════════════════════════════════════
+   TranslatePress floating language switcher — clean single pill (compact, soft shadow)
+   OUTER nav is the only visible box; inner rows are plain (no nested box).
+   ══════════════════════════════════════ */
+.trp-language-switcher.trp-floating-switcher{
+    --border-radius:12px !important;
+    --bottom:22px !important;
+    --left:18px !important;
+    --bg:#ffffff !important;
+    --border:1px solid rgba(35,84,151,.08) !important;
+    --switcher-padding:4px !important;
+    --switcher-width:auto !important;
+    --font-size:13px !important;
+    left:18px !important; right:auto !important;
+    width:auto !important; min-width:108px !important;
+    box-shadow:0 6px 16px rgba(35,84,151,.12), 0 2px 6px rgba(35,84,151,.06) !important;
+    transition:box-shadow .2s ease, transform .2s ease !important;
+}
+.trp-floating-switcher:hover{
+    box-shadow:0 9px 22px rgba(35,84,151,.16), 0 3px 8px rgba(35,84,151,.08) !important;
+    transform:translateY(-1px) !important;
+}
+/* Kill the nested boxes — inner wrappers/rows must be transparent */
+.trp-floating-switcher .trp-language-switcher-inner,
+.trp-floating-switcher .trp-switcher-dropdown-list{
+    background:transparent !important; border:0 !important; box-shadow:none !important; border-radius:0 !important; padding:0 !important;
+}
+/* Each language row: a plain, hover-highlight row */
+.trp-floating-switcher .trp-language-item{
+    display:flex !important; align-items:center !important; gap:8px !important;
+    background:transparent !important; border:0 !important; box-shadow:none !important;
+    border-radius:8px !important; padding:6px 10px !important; margin:0 !important;
+    color:#143852 !important; font-weight:600 !important; font-size:13px !important; line-height:1 !important;
+    transition:background .15s ease !important;
+}
+.trp-floating-switcher .trp-language-item:hover{background:rgba(35,84,151,.06) !important}
+.trp-floating-switcher .trp-language-item-name{color:#143852 !important}
+/* Caret on the current item to signal a dropdown */
+.trp-floating-switcher .trp-language-item__current::after{
+    content:''; width:6px; height:6px; margin-left:4px;
+    border-right:2px solid #93a0b0; border-bottom:2px solid #93a0b0;
+    transform:translateY(-2px) rotate(45deg); transition:transform .2s ease;
+}
+.trp-floating-switcher .trp-language-item__current[aria-expanded="true"]::after{transform:translateY(1px) rotate(-135deg)}
+/* Flags: rounded + crisp edge, slightly smaller */
+.trp-floating-switcher .trp-flag-image{width:16px !important; height:12px !important; border-radius:3px !important; box-shadow:0 0 0 1px rgba(0,0,0,.05) !important}
+/* Phones: shrink one more notch + hug the left edge */
+@media (max-width:600px){
+    .trp-language-switcher.trp-floating-switcher{
+        --border-radius:11px !important; --bottom:16px !important; --left:12px !important; --switcher-padding:3px !important; --font-size:12.5px !important;
+        left:12px !important; min-width:94px !important;
+        box-shadow:0 4px 12px rgba(35,84,151,.10), 0 1px 4px rgba(35,84,151,.06) !important;
+    }
+    .trp-floating-switcher .trp-language-item{gap:7px !important; padding:5px 9px !important; font-size:12.5px !important; border-radius:7px !important}
+    .trp-floating-switcher .trp-flag-image{width:15px !important; height:11px !important}
+    .trp-floating-switcher .trp-language-item__current::after{width:5px !important; height:5px !important; margin-left:3px !important}
+}
+@media (prefers-reduced-motion:reduce){.trp-floating-switcher,.trp-floating-switcher .trp-language-item__current::after{transition:none !important}}
+
+/* ── TranslatePress ALD popup styles are injected via assets/js/global.js (survives CSS-file caching). ── */
+
+/* Language dropdown */
+.inn-lang-wrap{position:relative}
+.inn-lang-dd{display:none;position:absolute;top:calc(100% + 8px);right:0;background:#fff;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.12);border:1px solid rgba(191,200,200,.15);min-width:140px;z-index:60;overflow:hidden}
+.inn-lang-wrap.open .inn-lang-dd{display:block}
+.inn-lang-dd a{display:flex;align-items:center;gap:8px;padding:10px 16px;font-size:13px;color:#235497;text-decoration:none;transition:background .15s;font-family:Inter,sans-serif}
+.inn-lang-dd a:hover{background:#f2f4f6}
+.inn-lang-dd a.active{font-weight:700;color:#2196f3}
+
+/* ══════════════════════════════════════
+   FOOTER STYLES
+   ══════════════════════════════════════ */
+.inn-footer{background:#fff;border-top:1px solid rgba(191,200,200,.15);padding:4rem 1.5rem 2rem}
+.inn-footer-inner{max-width:80rem;margin:0 auto}
+.inn-footer-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:2rem;margin-bottom:3.5rem}
+@media(min-width:768px){.inn-footer-grid{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:1024px){.inn-footer-grid{grid-template-columns:2fr 1fr 1fr 1fr 1fr}}
+.inn-footer-brand{grid-column:span 2}
+@media(min-width:768px){.inn-footer-brand{grid-column:span 1}}
+.inn-footer-brand a{font-size:1.25rem;font-weight:800;color:#235497;text-decoration:none;font-family:'Plus Jakarta Sans',sans-serif}
+.inn-footer-brand p{font-size:12px;color:#515f74;line-height:1.6;margin-top:12px;max-width:200px}
+.inn-footer h5{font-size:11px;font-weight:700;color:#235497;text-transform:uppercase;letter-spacing:.08em;margin-bottom:1rem;font-family:'Plus Jakarta Sans',sans-serif}
+.inn-footer ul{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:10px}
+.inn-footer ul li{list-style:none;padding:0;margin:0}
+.inn-footer ul a,.inn-footer ul li a{font-size:12px;color:#515f74;text-decoration:none;transition:color .2s;font-family:Inter,sans-serif}
+.inn-footer ul a:hover,.inn-footer ul li a:hover{color:#235497}
+.inn-footer-compliance{background:#f2f4f6;border-radius:12px;padding:1rem;margin-bottom:2rem;text-align:center}
+.inn-footer-compliance p{font-size:10px;color:#515f74;font-family:Inter,sans-serif;margin:0}
+.inn-footer-compliance strong{color:#235497}
+.inn-footer-bottom{display:flex;flex-direction:column;align-items:center;gap:1rem;padding-top:1.5rem;border-top:1px solid rgba(191,200,200,.1)}
+@media(min-width:768px){.inn-footer-bottom{flex-direction:row;justify-content:space-between}}
+.inn-footer-bottom span,.inn-footer-bottom a{font-size:11px;color:#515f74;text-decoration:none;font-family:Inter,sans-serif}
+.inn-footer-bottom a:hover{color:#235497}
+.inn-footer-legal{display:flex;flex-wrap:wrap;justify-content:center;gap:1rem}
+.inn-footer-status{display:flex;align-items:center;gap:8px}
+.inn-footer-status .dot{width:8px;height:8px;border-radius:50%;background:#2196f3;animation:innPulse 2s ease-in-out infinite}
+.inn-footer-status span{font-size:10px;font-weight:700;color:#235497;text-transform:uppercase;letter-spacing:.08em;font-family:Inter,sans-serif}
+@keyframes innPulse{0%,100%{opacity:1}50%{opacity:.5}}
+
+/* ══════════════════════════════════════
+   CONTACT BAR — floating capsule buttons (Email + WhatsApp)
+   v2.0.3: padded, rounded, animated
+   ══════════════════════════════════════ */
+.inn-fab-group{
+    position:fixed; right:20px; bottom:20px; z-index:50;
+    display:flex; flex-direction:column; align-items:center; gap:14px;
+    animation:innFabIn .6s cubic-bezier(.16,1,.3,1) .3s both;
+}
+
+/* Circular contact button */
+.inn-fab{
+    position:relative; overflow:hidden;
+    width:56px; height:56px; flex:0 0 auto;
+    display:flex; align-items:center; justify-content:center;
+    border-radius:50%; border:0;
+    color:#fff; text-decoration:none;
+    box-shadow:0 8px 22px rgba(0,0,0,.20), 0 2px 6px rgba(0,0,0,.10),
+               inset 0 1px 1px rgba(255,255,255,.35);
+    transition:transform .25s cubic-bezier(.16,1,.3,1), box-shadow .25s ease, filter .2s ease;
+    -webkit-tap-highlight-color:transparent;
+}
+.inn-fab svg{
+    width:26px; height:26px; flex-shrink:0; fill:currentColor; position:relative; z-index:2;
+    transition:transform .3s cubic-bezier(.34,1.56,.64,1);
+}
+
+/* ── Glossy shine: a glass-like top highlight + a sweeping sheen ── */
+.inn-fab::before{            /* static glossy top highlight */
+    content:''; position:absolute; left:8%; right:8%; top:5%; height:44%;
+    border-radius:50%; pointer-events:none; z-index:1;
+    background:linear-gradient(180deg, rgba(255,255,255,.60), rgba(255,255,255,0) 95%);
+    opacity:.9;
+}
+.inn-fab::after{            /* diagonal sheen that sweeps across periodically */
+    content:''; position:absolute; top:-60%; left:-130%;
+    width:75%; height:220%; pointer-events:none; z-index:1;
+    background:linear-gradient(115deg, rgba(255,255,255,0), rgba(255,255,255,.55), rgba(255,255,255,0));
+    transform:rotate(8deg);
+    animation:innFabSheen 5s ease-in-out infinite;
+}
+
+/* Brand colors with a radial light source (adds depth under the gloss) */
+.inn-fab-email{background:radial-gradient(circle at 34% 26%, #3070c4, #235497 72%)}
+.inn-fab-wa,
+.inn-wa{background:radial-gradient(circle at 34% 26%, #41e074, #25D366 72%)}
+.inn-fab-line,
+.inn-fab-tg{background:radial-gradient(circle at 34% 26%, #4cb8ec, #229ED9 72%)}
+
+/* Hover tooltip label (to the LEFT of the round button) */
+.inn-fab-label{
+    position:absolute; right:calc(100% + 12px); top:50%;
+    transform:translateY(-50%) translateX(6px);
+    background:#191c1e; color:#fff; white-space:nowrap;
+    font-size:13px; font-weight:600; line-height:1; font-family:Inter,sans-serif;
+    padding:8px 12px; border-radius:8px;
+    box-shadow:0 6px 18px rgba(0,0,0,.20);
+    opacity:0; visibility:hidden; pointer-events:none;
+    transition:opacity .2s ease, transform .2s ease, visibility .2s;
+}
+.inn-fab-label::after{      /* little arrow pointing at the button */
+    content:''; position:absolute; left:100%; top:50%; transform:translateY(-50%);
+    border:5px solid transparent; border-left-color:#191c1e;
+}
+
+@media (hover:hover) and (pointer:fine){
+    .inn-fab:hover{
+        transform:translateY(-3px) scale(1.06);
+        box-shadow:0 12px 30px rgba(0,0,0,.26), 0 4px 12px rgba(0,0,0,.14),
+                   inset 0 1px 1px rgba(255,255,255,.45);
+        filter:brightness(1.06);
+    }
+    .inn-fab:hover svg{transform:scale(1.12)}
+    .inn-fab:hover .inn-fab-label{opacity:1; visibility:visible; transform:translateY(-50%) translateX(0)}
+}
+.inn-fab:active{transform:scale(.93); transition-duration:.12s}
+
+/* Entrance, sheen sweep, idle WhatsApp wiggle */
+@keyframes innFabIn{
+    from{opacity:0; transform:translateY(24px)}
+    to  {opacity:1; transform:translateY(0)}
+}
+@keyframes innFabSheen{
+    0%, 58%{left:-130%}
+    82%, 100%{left:130%}
+}
+.inn-fab-wa svg, .inn-wa svg{
+    transform-origin:center;
+    animation:innWaWiggle 5s cubic-bezier(.36,.07,.19,.97) 1s infinite;
+}
+@keyframes innWaWiggle{
+    0%,80%,100%{transform:rotate(0)}
+    84%{transform:rotate(-14deg)}88%{transform:rotate(12deg)}
+    92%{transform:rotate(-8deg)}96%{transform:rotate(4deg)}
+}
+
+/* Mobile: a touch smaller, stay pinned to the bottom-right corner */
+@media (max-width:767px){
+    .inn-fab-group{right:14px; bottom:16px; gap:12px}
+    .inn-fab{width:50px; height:50px}
+    .inn-fab svg{width:23px; height:23px}
+    .inn-cookie{bottom:198px}
+}
+
+@media (prefers-reduced-motion:reduce){
+    .inn-fab-group, .inn-fab::after, .inn-fab-wa svg, .inn-wa svg{animation:none !important}
+    .inn-fab, .inn-fab svg, .inn-fab-label{transition:none}
+}
+
+/* Cookie banner floats just above the bottom-right FAB stack */
+.inn-cookie{bottom:224px}
+
+/* Back to Top */
+
+
+/* Cookie Banner */
+.inn-cookie{position:fixed;right:1.5rem;z-index:60;background:#fff;border:1px solid rgba(191,200,200,.2);border-radius:16px;box-shadow:0 8px 32px rgba(0,0,0,.12);padding:1.25rem 1.5rem;display:none;max-width:380px;width:calc(100% - 2rem)}
+.inn-cookie-inner{display:flex;flex-direction:column;gap:.75rem}
+@media(max-width:480px){.inn-cookie{right:1rem;left:1rem;max-width:none}}
+.inn-cookie-text{flex:1}
+.inn-cookie-text strong{font-size:14px;color:#235497;font-family:'Plus Jakarta Sans',sans-serif}
+.inn-cookie-text p{font-size:12px;color:#404848;margin-top:4px;font-family:Inter,sans-serif;line-height:1.5}
+.inn-cookie-text a{color:#235497;text-decoration:underline}
+.inn-cookie-btns{display:flex;gap:8px;flex-shrink:0}
+.inn-cookie-btns button{padding:8px 16px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;transition:all .2s;font-family:Inter,sans-serif;flex:1}
+.inn-cookie-ess{background:none;border:1px solid rgba(191,200,200,.4);color:#404848}
+.inn-cookie-ess:hover{border-color:#235497;color:#235497}
+.inn-cookie-all{background:#235497;border:1px solid #235497;color:#fff}
+
+/* Drawer Logo (#18) */
+.inn-drawer-logo{display:flex;align-items:center}
+.inn-drawer-logo img{max-height:36px;width:auto;display:block}
+
+/* ── Product Grid: 4 cols desktop / 2 cols mobile ── */
+.inn-product-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+}
+@media (min-width: 768px) {
+    .inn-product-grid { grid-template-columns: repeat(4, 1fr); }
+}
+
+/* ── COA Marquee Card ── */
+.coa-card {
+    flex-shrink: 0;
+    width: 200px;
+    cursor: pointer;
+    text-decoration: none;
+    display: block;
+}
+.coa-card-img {
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid rgba(191,200,200,.3);
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(0,0,0,.06);
+    aspect-ratio: 210 / 297;   /* A4 portrait */
+    position: relative;
+}
+.coa-card-img img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform .4s ease;
+}
+.coa-card:hover .coa-card-img img { transform: scale(1.04); }
+.coa-card-title {
+    margin-top: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #235497;
+    text-align: center;
+    line-height: 1.4;
+    padding: 0 4px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+/* ── Reviews / Testimonials Marquee Card ── */
+.review-card {
+    flex-shrink: 0;
+    width: 190px;
+    cursor: zoom-in;
+    display: block;
+    border: 0;
+    padding: 0;
+    background: transparent;
+}
+.review-card-img {
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid rgba(191,200,200,.35);
+    background: #fff;
+    box-shadow: 0 3px 12px rgba(0,0,0,.08);
+    aspect-ratio: 190 / 340;      /* phone-screenshot portrait */
+    position: relative;
+}
+.review-card-img img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform .4s ease;
+}
+.review-card:hover .review-card-img img { transform: scale(1.04); }
+.review-card-img::after {
+    content: "";
+    position: absolute; inset: 0;
+    background: linear-gradient(to top, rgba(0,0,0,.10), transparent 32%);
+    pointer-events: none;
+}
+
+/* ── Reviews Lightbox (swipeable) ── */
+.rev-lightbox { display:none; position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,.9); align-items:center; justify-content:center; }
+.rev-lightbox.open { display:flex; }
+.rev-lightbox__img { max-width:90vw; max-height:86vh; border-radius:12px; object-fit:contain; box-shadow:0 10px 40px rgba(0,0,0,.5); user-select:none; -webkit-user-drag:none; }
+.rev-lightbox__btn { position:absolute; top:50%; transform:translateY(-50%); width:52px; height:52px; border:none; border-radius:50%; background:rgba(255,255,255,.14); color:#fff; display:flex; align-items:center; justify-content:center; cursor:pointer; transition:background .2s; -webkit-backdrop-filter:blur(4px); backdrop-filter:blur(4px); }
+.rev-lightbox__btn:hover { background:rgba(255,255,255,.28); }
+.rev-lightbox__btn--prev { left:20px; }
+.rev-lightbox__btn--next { right:20px; }
+.rev-lightbox__close { position:absolute; top:20px; right:20px; width:44px; height:44px; border:none; border-radius:50%; background:rgba(255,255,255,.14); color:#fff; font-size:26px; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+.rev-lightbox__close:hover { background:rgba(255,255,255,.28); }
+.rev-lightbox__counter { position:absolute; bottom:22px; left:50%; transform:translateX(-50%); color:#fff; font-size:13px; font-weight:600; letter-spacing:.03em; background:rgba(0,0,0,.4); padding:6px 14px; border-radius:999px; }
+@media (max-width:640px) {
+    .review-card { width:150px; }
+    .rev-lightbox__btn { width:44px; height:44px; }
+    .rev-lightbox__btn--prev { left:8px; }
+    .rev-lightbox__btn--next { right:8px; }
+}
+
+/* ════════════════════════════════════════════
+   联系增强：复制邮箱轻提示 toast (v-accuracy)
+   ════════════════════════════════════════════ */
+.inn-toast{
+  position:fixed; left:50%; bottom:26px; transform:translateX(-50%) translateY(14px);
+  z-index:80; max-width:min(92vw,420px);
+  background:linear-gradient(135deg,#2a5fa6,#1a3f72); color:#fff;
+  padding:13px 18px; border-radius:14px; font-size:14px; line-height:1.5;
+  font-family:Inter,system-ui,sans-serif; text-align:center;
+  box-shadow:0 18px 44px -12px rgba(20,56,82,.55), 0 4px 14px -6px rgba(20,56,82,.35);
+  opacity:0; visibility:hidden; pointer-events:none;
+  transition:opacity .25s ease, transform .25s cubic-bezier(.16,1,.3,1), visibility .25s;
+}
+.inn-toast.show{ opacity:1; visibility:visible; transform:translateX(-50%) translateY(0); pointer-events:auto; }
+.inn-toast b{ font-weight:700; word-break:break-all; }
+.inn-toast a{ display:inline-block; margin-top:6px; color:#cfe0ff; text-decoration:underline; font-weight:600; }
+.inn-toast a:hover{ color:#fff; }
+@media (max-width:600px){ .inn-toast{ bottom:84px; } }   /* 抬高，避开移动端右下角悬浮按钮 */
+@media (prefers-reduced-motion:reduce){ .inn-toast{ transition:opacity .2s ease, visibility .2s; transform:translateX(-50%); } .inn-toast.show{ transform:translateX(-50%); } }

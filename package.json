@@ -1,0 +1,8 @@
+{
+  "name": "crestpep-clone",
+  "private": true,
+  "scripts": {
+    "serve": "python -m http.server 8080",
+    "mirror": "python scripts/mirror_site.py"
+  }
+}
