@@ -1,6 +1,9 @@
 {
   "name": "crestpep-clone",
   "private": true,
+  "dependencies": {
+    "@vercel/blob": "^0.27.3"
+  },
   "scripts": {
     "serve": "python -m http.server 8080",
     "dev": "vercel dev",

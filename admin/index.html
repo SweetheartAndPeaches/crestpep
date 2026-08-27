@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex,nofollow" />
+  <title>Leads Download</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #fff;
+      --primary: #235497;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: radial-gradient(1200px 600px at 10% -10%, #dbeafe, transparent), var(--bg);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+    .card {
+      width: min(440px, 100%);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 12px 40px rgba(15, 23, 42, 0.08);
+    }
+    h1 { margin: 0 0 8px; font-size: 1.35rem; color: var(--primary); }
+    p { margin: 0 0 20px; color: var(--muted); font-size: 0.92rem; line-height: 1.5; }
+    label { display: block; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+    input {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 1rem;
+      margin-bottom: 16px;
+    }
+    input:focus { outline: 2px solid rgba(35, 84, 151, 0.25); border-color: var(--primary); }
+    .actions { display: grid; gap: 10px; }
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--primary);
+      color: #fff;
+    }
+    button.secondary { background: #e2e8f0; color: var(--text); }
+    button:disabled { opacity: 0.6; cursor: wait; }
+    .msg { margin-top: 14px; font-size: 0.88rem; color: #b91c1c; min-height: 1.2em; }
+    .hint { margin-top: 18px; font-size: 0.8rem; color: var(--muted); }
+    code { background: #f1f5f9; padding: 1px 6px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>询盘下载</h1>
+    <p>输入你在 Vercel 配置的 <code>LEADS_DOWNLOAD_KEY</code>，即可下载全部游客提交记录。</p>
+    <label for="key">Download Key</label>
+    <input id="key" type="password" autocomplete="current-password" placeholder="你的下载密码" />
+    <div class="actions">
+      <button type="button" id="btnCsv">下载 CSV（Excel 可打开）</button>
+      <button type="button" class="secondary" id="btnJson">下载 JSON</button>
+    </div>
+    <div class="msg" id="msg"></div>
+    <p class="hint">地址：<code>/admin/</code> · 请勿公开分享下载密码</p>
+  </div>
+  <script>
+    function getKey() {
+      return document.getElementById('key').value.trim();
+    }
+    async function download(format) {
+      const key = getKey();
+      const msg = document.getElementById('msg');
+      msg.textContent = '';
+      if (!key) {
+        msg.textContent = '请先填写 Download Key';
+        return;
+      }
+      const buttons = [document.getElementById('btnCsv'), document.getElementById('btnJson')];
+      buttons.forEach((b) => (b.disabled = true));
+      try {
+        const res = await fetch('/api/leads?format=' + encodeURIComponent(format) + '&key=' + encodeURIComponent(key));
+        if (!res.ok) {
+          let detail = '下载失败 (' + res.status + ')';
+          try {
+            const j = await res.json();
+            if (j && j.data && j.data.message) detail = j.data.message;
+          } catch (_) {}
+          throw new Error(detail);
+        }
+        const blob = await res.blob();
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = format === 'json' ? 'leads.json' : 'leads.csv';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(a.href);
+      } catch (err) {
+        msg.textContent = err.message || '下载失败';
+      } finally {
+        buttons.forEach((b) => (b.disabled = false));
+      }
+    }
+    document.getElementById('btnCsv').addEventListener('click', function () { download('csv'); });
+    document.getElementById('btnJson').addEventListener('click', function () { download('json'); });
+  </script>
+</body>
+</html>

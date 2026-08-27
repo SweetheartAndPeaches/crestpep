@@ -1,17 +1,16 @@
 /**
- * Vercel Serverless (Edge): receive quote / contact form submissions.
+ * POST /api/quote — store visitor inquiries in Vercel Blob (downloadable).
+ * Optional: Resend email / Telegram / webhook.
  *
- * Env (Vercel → Project → Settings → Environment Variables):
- *   NOTIFY_EMAIL      - where leads are sent (required)
- *   RESEND_API_KEY    - https://resend.com (required for email)
- *   RESEND_FROM       - e.g. "Crest Pep <onboarding@resend.dev>" or your verified domain
- *   TELEGRAM_BOT_TOKEN (optional)
- *   TELEGRAM_CHAT_ID   (optional)
- *   WEBHOOK_URL        (optional) POST JSON copy to Sheets/Make/n8n/etc.
- *   INTAKE_SECRET      (optional) if set, require header x-intake-secret
+ * Required for storage:
+ *   BLOB_READ_WRITE_TOKEN  (Vercel → Storage → Blob → Create)
+ *   LEADS_DOWNLOAD_KEY     (password for /admin download)
+ *
+ * Optional email:
+ *   NOTIFY_EMAIL, RESEND_API_KEY, RESEND_FROM
  */
 
-export const config = { runtime: 'edge' };
+import { parseBody, pick, refId, saveLeadToBlob } from './_leads.js';
 
 const HONEYPOT_KEYS = ['inn_hp_field', 'website', 'url_hp'];
 
@@ -19,7 +18,7 @@ function corsHeaders(origin) {
   return {
     'Access-Control-Allow-Origin': origin || '*',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, x-intake-secret',
+    'Access-Control-Allow-Headers': 'Content-Type',
   };
 }
 
@@ -30,49 +29,16 @@ function json(body, status = 200, origin = '*') {
   });
 }
 
-function refId() {
-  const t = Date.now().toString(36).toUpperCase();
-  const r = Math.random().toString(36).slice(2, 6).toUpperCase();
-  return `CP-${t}-${r}`;
-}
-
-function pick(obj, keys) {
-  const out = {};
-  for (const k of keys) {
-    if (obj[k] != null && String(obj[k]).trim() !== '') out[k] = String(obj[k]).trim();
-  }
-  return out;
-}
-
-async function parseBody(request) {
-  const ct = (request.headers.get('content-type') || '').toLowerCase();
-  if (ct.includes('application/json')) {
-    const data = await request.json();
-    return data && typeof data === 'object' ? data : {};
-  }
-  if (ct.includes('multipart/form-data') || ct.includes('application/x-www-form-urlencoded')) {
-    const fd = await request.formData();
-    const data = {};
-    fd.forEach((v, k) => {
-      data[k] = typeof v === 'string' ? v : v.name || '';
-    });
-    return data;
-  }
-  // fallback try formData
-  try {
-    const fd = await request.formData();
-    const data = {};
-    fd.forEach((v, k) => {
-      data[k] = typeof v === 'string' ? v : '';
-    });
-    return data;
-  } catch {
-    return {};
-  }
-}
-
 function isHoneypot(data) {
   return HONEYPOT_KEYS.some((k) => data[k] && String(data[k]).trim() !== '');
+}
+
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
 function formatEmailHtml(lead, ref) {
@@ -93,17 +59,9 @@ function formatEmailHtml(lead, ref) {
   </div></body></html>`;
 }
 
-function escapeHtml(s) {
-  return String(s)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
 async function sendResend({ to, from, subject, html, text }) {
   const key = process.env.RESEND_API_KEY;
-  if (!key) throw new Error('RESEND_API_KEY is not configured');
+  if (!key || !to) return false;
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
@@ -112,11 +70,11 @@ async function sendResend({ to, from, subject, html, text }) {
     },
     body: JSON.stringify({ from, to: [to], subject, html, text }),
   });
-  const body = await res.json().catch(() => ({}));
   if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
     throw new Error(body.message || `Resend error ${res.status}`);
   }
-  return body;
+  return true;
 }
 
 async function sendTelegram(text) {
@@ -151,11 +109,6 @@ export default async function handler(request) {
     return json({ success: false, data: { message: 'Method not allowed' } }, 405, origin);
   }
 
-  const secret = process.env.INTAKE_SECRET;
-  if (secret && request.headers.get('x-intake-secret') !== secret) {
-    return json({ success: false, data: { message: 'Unauthorized' } }, 401, origin);
-  }
-
   let data;
   try {
     data = await parseBody(request);
@@ -163,14 +116,12 @@ export default async function handler(request) {
     return json({ success: false, data: { message: 'Invalid body' } }, 400, origin);
   }
 
-  // Silent success for bots (honeypot filled)
   if (isHoneypot(data)) {
     return json({ success: true, data: { ref: refId() } }, 200, origin);
   }
 
   const name = (data.name || '').trim();
   const email = (data.email || '').trim();
-  const message = (data.message || '').trim();
 
   if (!name || !email || !email.includes('@')) {
     return json(
@@ -180,10 +131,18 @@ export default async function handler(request) {
     );
   }
 
-  const notifyTo = process.env.NOTIFY_EMAIL;
-  if (!notifyTo) {
+  const hasBlob = !!process.env.BLOB_READ_WRITE_TOKEN;
+  const hasEmail = !!(process.env.RESEND_API_KEY && process.env.NOTIFY_EMAIL);
+
+  if (!hasBlob && !hasEmail) {
     return json(
-      { success: false, data: { message: 'Server is not configured (NOTIFY_EMAIL).' } },
+      {
+        success: false,
+        data: {
+          message:
+            'Server not configured. Create a Vercel Blob store (BLOB_READ_WRITE_TOKEN) or set Resend email vars.',
+        },
+      },
       500,
       origin
     );
@@ -209,35 +168,55 @@ export default async function handler(request) {
   lead.ref = ref;
   lead.received_at = new Date().toISOString();
 
-  const from = process.env.RESEND_FROM || 'Crest Peptide <onboarding@resend.dev>';
-  const subject = `[Crest] ${lead.source || 'inquiry'} · ${name} · ${ref}`;
-  const text = Object.entries(lead)
-    .map(([k, v]) => `${k}: ${v}`)
-    .join('\n');
+  let saved = false;
+  let emailed = false;
+  const errors = [];
 
-  try {
-    await sendResend({
-      to: notifyTo,
-      from,
-      subject,
-      html: formatEmailHtml(lead, ref),
-      text,
-    });
-  } catch (err) {
+  if (hasBlob) {
+    try {
+      await saveLeadToBlob(lead);
+      saved = true;
+    } catch (err) {
+      errors.push(err.message || 'Blob save failed');
+    }
+  }
+
+  if (hasEmail) {
+    try {
+      const from = process.env.RESEND_FROM || 'Crest Peptide <onboarding@resend.dev>';
+      const subject = `[Crest] ${lead.source || 'inquiry'} · ${name} · ${ref}`;
+      const text = Object.entries(lead)
+        .map(([k, v]) => `${k}: ${v}`)
+        .join('\n');
+      await sendResend({
+        to: process.env.NOTIFY_EMAIL,
+        from,
+        subject,
+        html: formatEmailHtml(lead, ref),
+        text,
+      });
+      emailed = true;
+    } catch (err) {
+      errors.push(err.message || 'Email failed');
+    }
+  }
+
+  if (!saved && !emailed) {
     return json(
-      { success: false, data: { message: err.message || 'Failed to deliver inquiry.' } },
+      { success: false, data: { message: errors.join(' | ') || 'Failed to save inquiry.' } },
       502,
       origin
     );
   }
 
-  // Non-blocking side channels
   try {
-    await sendTelegram(`🆕 ${subject}\n\n${text}`);
+    await sendTelegram(
+      `🆕 New inquiry ${ref}\n${name} <${email}>\n${lead.phone || ''}\n${lead.message || ''}`
+    );
   } catch (_) {}
   try {
     await sendWebhook({ success: true, lead });
   } catch (_) {}
 
-  return json({ success: true, data: { ref } }, 200, origin);
+  return json({ success: true, data: { ref, stored: saved, emailed } }, 200, origin);
 }
